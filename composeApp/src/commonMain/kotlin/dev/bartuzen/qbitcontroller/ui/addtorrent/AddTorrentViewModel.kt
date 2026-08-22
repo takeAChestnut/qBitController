@@ -84,8 +84,8 @@ class AddTorrentViewModel(
         viewModelScope.launch {
             if (serverId.value == null) {
                 val servers = serverManager.serversFlow.value
-                val lastUsedId = serverManager.getLastUsedServerId()
-                val defaultServerId = if (lastUsedId != null) {
+                val lastUsedId = serverManager.lastSelectedServerId
+                val defaultServerId = if (settingsManager.rememberLastSelectedServer.value && lastUsedId != null) {
                     servers.find { it.id == lastUsedId }?.id ?: servers.firstOrNull()?.id
                 } else {
                     servers.firstOrNull()?.id

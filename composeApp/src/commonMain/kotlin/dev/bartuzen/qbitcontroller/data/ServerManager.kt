@@ -74,6 +74,12 @@ class ServerManager(
         _serversFlow.value = updatedServerConfigs
     }
 
+    var lastSelectedServerId: Int?
+        get() = serverSettings[Keys.LastSelectedServerId, -1].takeIf { it != -1 }
+        set(value) {
+            serverSettings[Keys.LastSelectedServerId] = value ?: -1
+        }
+
     private val listeners = mutableListOf<ServerListener>()
 
     fun addServerListener(
@@ -108,18 +114,9 @@ class ServerManager(
         fun onServerChangedListener(serverConfig: ServerConfig)
     }
 
-    fun getLastUsedServerId(): Int? {
-        val id = serverSettings[Keys.LastUsedServerId, -1]
-        return if (id == -1) null else id
-    }
-
-    fun setLastUsedServerId(serverId: Int) {
-        serverSettings[Keys.LastUsedServerId] = serverId
-    }
-
     private object Keys {
         const val ServerConfigs = "serverConfigs"
         const val LastServerId = "lastServerId"
-        const val LastUsedServerId = "lastUsedServerId"
+        const val LastSelectedServerId = "lastSelectedServerId"
     }
 }

@@ -65,6 +65,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import dev.bartuzen.qbitcontroller.data.ServerManager
+import dev.bartuzen.qbitcontroller.data.SettingsManager
 import dev.bartuzen.qbitcontroller.ui.log.LogsNavHost
 import dev.bartuzen.qbitcontroller.ui.rss.RssNavHost
 import dev.bartuzen.qbitcontroller.ui.search.SearchNavHost
@@ -107,15 +108,20 @@ fun MainScreen(navigationFlow: Flow<DeepLinkDestination>? = null) {
         }
 
         val serverManager = koinInject<ServerManager>()
+        val settingsManager = koinInject<SettingsManager>()
         var currentServer by rememberSaveable(stateSaver = jsonSaver()) {
             val servers = serverManager.serversFlow.value
-            val lastUsedId = serverManager.getLastUsedServerId()
-            val initialServer = if (lastUsedId != null) {
-                servers.find { it.id == lastUsedId } ?: servers.firstOrNull()
-            } else {
-                servers.firstOrNull()
-            }
-            mutableStateOf(initialServer)
+            mutableStateOf(
+                if (settingsManager.rememberLastSelectedServer.value) {
+                    val lastSelectedId = serverManager.lastSelectedServerId
+                    servers.find { it.id == lastSelectedId } ?: servers.firstOrNull()
+                } else {
+                    servers.firstOrNull()
+                },
+            )
+        }
+        LaunchedEffect(currentServer) {
+            currentServer?.let { serverManager.lastSelectedServerId = it.id }
         }
         DisposableEffect(serverManager) {
             val serversFlow = serverManager.serversFlow
@@ -367,7 +373,7 @@ fun MainScreen(navigationFlow: Flow<DeepLinkDestination>? = null) {
                             torrentsDeepLinkFlow = torrentsDeepLinkChannel.receiveAsFlow(),
                             onSelectServer = {
                                 currentServer = serverManager.getServer(it)
-                                serverManager.setLastUsedServerId(it)
+                                serverManager.lastSelectedServerId = it
                             },
                             onNavigateToRss = { selectedTabIndex = 2 },
                             onNavigateToSearch = { selectedTabIndex = 1 },
