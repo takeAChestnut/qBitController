@@ -25,8 +25,14 @@ interface PendingTorrentDao {
     @Query("SELECT * FROM pending_torrents ORDER BY serverId ASC, addedAt DESC")
     fun getAllFlow(): Flow<List<PendingTorrentEntity>>
 
-    @Query("SELECT COUNT(*) FROM pending_torrents WHERE status IN ('PENDING', 'ERROR', 'UPLOADING')")
-    fun getPendingCountFlow(): Flow<Int>
+    @Query("SELECT COUNT(*) FROM pending_torrents WHERE serverId = :serverId AND status IN ('PENDING', 'ERROR', 'UPLOADING')")
+    fun getPendingCountByServerId(serverId: Int): Flow<Int>
+
+    @Query(
+        "UPDATE pending_torrents SET status = 'PENDING', updatedAt = :now " +
+            "WHERE serverId = :serverId AND status = 'UPLOADING' AND updatedAt < :timeout",
+    )
+    suspend fun resetStaleUploading(serverId: Int, timeout: Long, now: Long = System.currentTimeMillis())
 
     @Query("DELETE FROM pending_torrents WHERE id = :id")
     suspend fun deleteById(id: Long)

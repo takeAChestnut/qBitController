@@ -57,7 +57,8 @@ class TorrentListViewModel(
 
     val serversFlow = serverManager.serversFlow
 
-    val pendingCountFlow = torrentQueueManager.pendingCountFlow
+    private val _pendingCountFlow = MutableStateFlow(0)
+    val pendingCountFlow = _pendingCountFlow.asStateFlow()
 
     private val isScreenActive = MutableStateFlow(false)
 
@@ -162,6 +163,16 @@ class TorrentListViewModel(
                     if (selectedTracker is Tracker.Named && mainData?.trackers?.contains(selectedTracker.name) != true) {
                         setSelectedTracker(Tracker.All)
                     }
+                }
+            }
+        }
+
+        viewModelScope.launch {
+            currentServer.collectLatest { server ->
+                if (server != null) {
+                    torrentQueueManager.getPendingCountFlow(server.id).collect { _pendingCountFlow.value = it }
+                } else {
+                    _pendingCountFlow.value = 0
                 }
             }
         }

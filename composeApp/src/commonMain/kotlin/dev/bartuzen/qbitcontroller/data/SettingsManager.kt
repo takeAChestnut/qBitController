@@ -56,6 +56,14 @@ open class SettingsManager(
         val current = serverCategoriesCache.value.toMutableMap()
         current[serverId] = categories
         serverCategoriesCache.value = current
+
+        val lastUsed = lastUsedCategoryMap.value[serverId]
+        if (lastUsed != null) {
+            val categoryExists = categories.any { it.name == lastUsed }
+            if (!categoryExists) {
+                setLastUsedCategory(serverId, null)
+            }
+        }
     }
 
     fun removeServerCategoriesCache(serverId: Int) {
@@ -63,6 +71,7 @@ open class SettingsManager(
         if (current.remove(serverId) != null) {
             serverCategoriesCache.value = current
         }
+        setLastUsedCategory(serverId, null)
     }
 
     fun getServerCategoriesCache(serverId: Int): List<Category> =

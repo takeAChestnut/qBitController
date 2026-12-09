@@ -303,11 +303,12 @@ fun AddTorrentScreen(
 
     PersistentLaunchedEffect(serverId) {
         savePath = TextFieldValue()
+        selectedCategory = null
+        selectedTags.clear()
         val currentServerId = serverId
         if (currentServerId != null) {
-            val defaultCategory = viewModel.getDefaultCategory(currentServerId)
-            if (defaultCategory != null) {
-                selectedCategory = defaultCategory
+            viewModel.getDefaultCategory(currentServerId)?.let {
+                selectedCategory = it
             }
         }
     }
@@ -320,10 +321,21 @@ fun AddTorrentScreen(
         }
     }
 
-    PersistentLaunchedEffect(serverData?.defaultSavePath) {
-        if (savePath.text.isBlank()) {
-            serverData?.defaultSavePath?.takeIf { it.isNotBlank() }?.let {
-                savePath = TextFieldValue(it)
+    PersistentLaunchedEffect(serverData?.defaultSavePath, selectedCategory) {
+        val data = serverData ?: return@PersistentLaunchedEffect
+        val category = selectedCategory?.let { name -> data.categoryList.find { it.name == name } }
+        when {
+            category != null -> {
+                savePath = if (category.savePath.isNotBlank()) {
+                    TextFieldValue(category.savePath)
+                } else {
+                    TextFieldValue(data.defaultSavePath)
+                }
+            }
+            savePath.text.isBlank() -> {
+                data.defaultSavePath.takeIf { it.isNotBlank() }?.let {
+                    savePath = TextFieldValue(it)
+                }
             }
         }
     }

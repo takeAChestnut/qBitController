@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
 interface TorrentQueueManager {
-    val pendingCountFlow: Flow<Int>
+    fun getPendingCountFlow(serverId: Int): Flow<Int>
 
     suspend fun enqueueMagnet(
         serverId: Int,
@@ -51,7 +51,7 @@ interface TorrentQueueManager {
 }
 
 object NoOpTorrentQueueManager : TorrentQueueManager {
-    override val pendingCountFlow: Flow<Int> = flowOf(0)
+    override fun getPendingCountFlow(serverId: Int): Flow<Int> = flowOf(0)
 
     override suspend fun enqueueMagnet(
         serverId: Int,

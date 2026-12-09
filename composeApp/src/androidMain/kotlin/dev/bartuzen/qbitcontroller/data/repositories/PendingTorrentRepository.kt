@@ -1,6 +1,8 @@
 package dev.bartuzen.qbitcontroller.data.repositories
 
 import android.util.Base64
+import dev.bartuzen.qbitcontroller.data.ServerManager
+import dev.bartuzen.qbitcontroller.data.SettingsManager
 import dev.bartuzen.qbitcontroller.data.db.PendingTorrentDao
 import dev.bartuzen.qbitcontroller.data.db.PendingTorrentEntity
 import dev.bartuzen.qbitcontroller.data.db.PendingTorrentEntity.Companion.STATUS_PENDING
@@ -10,15 +12,34 @@ import dev.bartuzen.qbitcontroller.network.RequestResult
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 
 class PendingTorrentRepository(
     private val dao: PendingTorrentDao,
     private val addTorrentRepository: AddTorrentRepository,
+    private val settingsManager: SettingsManager,
+    serverManager: ServerManager,
 ) : TorrentQueueManager {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    init {
+        serverManager.addServerListener(
+            remove = { serverConfig ->
+                settingsManager.removeServerCategoriesCache(serverConfig.id)
+                scope.launch {
+                    dao.deleteByServerId(serverConfig.id)
+                }
+            },
+        )
+    }
+
     fun getAllFlow(): Flow<List<PendingTorrentEntity>> = dao.getAllFlow()
 
-    override val pendingCountFlow: Flow<Int> = dao.getPendingCountFlow()
+    override fun getPendingCountFlow(serverId: Int): Flow<Int> = dao.getPendingCountByServerId(serverId)
 
     override suspend fun enqueueMagnet(
         serverId: Int,
@@ -124,6 +145,7 @@ class PendingTorrentRepository(
     suspend fun resetToRetry(id: Long) = dao.resetToRetry(id)
 
     override suspend fun flushQueue(serverId: Int) {
+        dao.resetStaleUploading(serverId, System.currentTimeMillis() - STALE_UPLOADING_TIMEOUT_MS)
         val pending = dao.getPendingByServerId(serverId)
         if (pending.isEmpty()) return
 
@@ -148,7 +170,7 @@ class PendingTorrentRepository(
             links = listOf(magnetUri),
             files = null,
             savePath = entity.savePath,
-            category = entity.category,
+            category = resolveCategory(entity),
             tags = entity.tags.split(",").filter { it.isNotEmpty() },
             stopCondition = entity.stopCondition,
             contentLayout = entity.contentLayout,
@@ -188,7 +210,7 @@ class PendingTorrentRepository(
             links = null,
             files = listOf(fileName to bytes),
             savePath = entity.savePath,
-            category = entity.category,
+            category = resolveCategory(entity),
             tags = entity.tags.split(",").filter { it.isNotEmpty() },
             stopCondition = entity.stopCondition,
             contentLayout = entity.contentLayout,
@@ -206,6 +228,11 @@ class PendingTorrentRepository(
         handleResult(entity.id, result)
     }
 
+    private fun resolveCategory(entity: PendingTorrentEntity): String? =
+        entity.category?.takeIf { category ->
+            settingsManager.getServerCategoriesCache(entity.serverId).any { it.name == category }
+        }
+
     private suspend fun handleResult(id: Long, result: RequestResult<String>) {
         when {
             result is RequestResult.Success && result.data != "Fails." -> dao.markSuccess(id)
@@ -218,5 +245,9 @@ class PendingTorrentRepository(
             }
             else -> dao.markFailed(id, "unexpected response: ${(result as RequestResult.Success).data}")
         }
+    }
+
+    private companion object {
+        const val STALE_UPLOADING_TIMEOUT_MS = 5 * 60 * 1000L
     }
 }
